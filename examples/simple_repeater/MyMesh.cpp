@@ -657,7 +657,10 @@ static bool isShare(const mesh::Packet *packet) {
 void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32_t timestamp,
                           const uint8_t *app_data, size_t app_data_len) {
   mesh::Mesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len); // chain to super impl
-  checkClockSource(id, timestamp, 'A');   // adverts are signed, so the timestamp is authentic
+  // Adverts are signed, so the timestamp is authentic, but a shared advert (an app's "share contact") is a copy
+  // of an old one: its timestamp can be days or weeks old. Following it would set an unset clock far back, and
+  // the source's real adverts would then be rejected as steps of more than CLOCK_SRC_MAX_STEP.
+  if (!isShare(packet)) checkClockSource(id, timestamp, 'A');
 
 #ifdef REPEATER_BOT
   {

@@ -21,7 +21,8 @@ source's next advert, or straight away if someone sends an advert from it.
 
 Only timestamps that provably come from the source's key:
 
-- its **adverts**, which are signed
+- its **adverts**, which are signed (but not *shared* copies of them: an app's "share contact" re-sends the
+  original advert with its old timestamp, which could set a just-rebooted repeater's clock days or weeks back)
 - **logins**, **requests** and **CLI messages** it sends to this repeater, which are encrypted with a key only
   the source and this repeater can compute
 - **direct messages to the [repeater bot](repeater_bot.md)**, when the bot is built in

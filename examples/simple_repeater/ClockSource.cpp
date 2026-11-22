@@ -11,7 +11,8 @@
 //  - If our clock is clearly unset (earlier than this firmware's build time, e.g. back at the 2024 default
 //    after a reboot), any time from the build time up to CLOCK_SRC_MAX_AHEAD after it is accepted.
 //
-// Old packets replayed by someone else can't move the clock: their timestamps are behind ours.
+// Old packets replayed by someone else can't move a set clock: their timestamps are behind ours. While our
+// clock is unset, a replayed advert from the source could still set it back (shared adverts are skipped).
 
 #define CLOCK_SRC_FILE      "/clock_src"
 #define CLOCK_SRC_MIN_STEP  5                          // secs
