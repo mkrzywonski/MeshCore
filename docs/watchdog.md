@@ -47,6 +47,11 @@ shows the time since the last packet and how many times it has rebooted the node
 > 30min, last rx 4s ago, 0 reboots
 ```
 
+Each reboot of a board without a battery-backed clock chip restarts its clock at MeshCore's 2024 default, and
+other nodes then ignore its adverts until the clock is set again. Use the receive watchdog together with a
+trusted clock source (`set clock.source`, [Trusted Clock Source](clock_source.md), in the `deploy` branch) so
+the clock comes back by itself.
+
 ## Testing
 
 A build with `-D WATCHDOG_TEST` adds commands that stop the firmware on purpose, each a different way. They
