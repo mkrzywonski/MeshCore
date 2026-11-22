@@ -161,6 +161,15 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void loadClockSource();
   bool saveClockSource();
   void checkClockSource(const mesh::Identity& id, uint32_t timestamp, char via);
+  #define CLOCK_FLOOR_FILE "/clock_floor"
+  // saved clock floor (last known good time, in flash), see ClockSource.cpp
+  uint32_t clock_floor;          // never accept a time earlier than this; 0 = none saved
+  bool clock_provisional;        // clock was restored from the floor at boot, not yet confirmed
+  unsigned long next_floor_check;
+  void restoreClockFloor();
+  void saveClockFloor();
+  void clockFloorLoop();
+  void clockConfirmed();
   bool handleClockSourceCommand(const char* command, char* reply);
 
   // hardware and receive watchdogs, see Watchdog.cpp

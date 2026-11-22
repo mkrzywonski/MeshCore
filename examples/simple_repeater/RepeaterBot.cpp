@@ -133,6 +133,7 @@ mesh::Packet* MyMesh::createBotAdvert() {
     AdvertDataBuilder builder(ADV_TYPE_CHAT, name, _prefs.node_lat, _prefs.node_lon);
     app_data_len = builder.encodeTo(app_data);
   }
+  saveClockFloor();   // as for the repeater's own adverts: after a reboot, start above this timestamp
   return createAdvert(bot_id, app_data, app_data_len);
 }
 

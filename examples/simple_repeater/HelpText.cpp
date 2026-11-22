@@ -54,7 +54,8 @@ static const HelpEntry entries[] = {
   { T_TIME, 0, "clock sync", "clock sync", "set the clock to the sender's time (your phone, in the app). Forward only" },
   { T_TIME, 0, "time", "time <epoch secs>", "set the clock to a Unix time. Forward only" },
   { T_TIME, 0, "clock.source", "get|set clock.source <64 hex pubkey>|off", "follow a trusted node's clock (see docs/clock_source.md)" },
-  { T_TIME, 0, "clkreboot", "clkreboot", "reset the clock to 2024 and reboot (undoes a clock set in the future)" },
+  { T_TIME, 0, "clock.floor", "get clock.floor", "saved last-known time: restored at boot, never gone below (see docs/clock_source.md)" },
+  { T_TIME, 0, "clkreboot", "clkreboot", "reset the clock to 2024, delete the saved floor and reboot (undoes a clock set in the future)" },
 
   // radio
   { T_RADIO, 0, "radio", "get|set radio <freq>,<bw>,<sf>,<cr>", "LoRa settings, e.g. 910.525,62.5,7,5. Reboot to apply" },

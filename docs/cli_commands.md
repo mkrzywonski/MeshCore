@@ -117,6 +117,14 @@ This document provides an overview of CLI commands that can be sent to MeshCore 
 
 ---
 
+### Show the saved clock floor (Repeater Only)
+**Usage:**
+- `get clock.floor`
+
+**Note:** The repeater saves its time to flash with every advert it sends and at least hourly. After a reboot on a board without a clock chip it restarts just past that saved time instead of in 2024, so other nodes don't ignore its adverts, and the clock source never accepts a time earlier than it. Shows the saved time, and whether the clock was restored from it and not yet confirmed. `clkreboot` and `erase` delete it. See [Trusted Clock Source](clock_source.md#saved-clock-floor).
+
+---
+
 ### Send a flood advert
 **Usage:** 
 - `advert`

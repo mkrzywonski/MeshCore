@@ -33,24 +33,56 @@ power. A companion works too, but companions only advertise when their owner ask
 ## Limits
 
 The repeater first checks whether its own clock is set at all. A clock earlier than the date its firmware was built
-can't be right, so it counts as **unset**. That's the normal state right after a reboot on a board without a clock
-chip.
+can't be right, so it counts as **unset**. That's the normal state right after the first boot of this firmware on a
+board without a clock chip. After later reboots the clock is usually **restored** from the
+[saved clock floor](#saved-clock-floor) instead: about right, but behind by however long the repeater was off.
 
 | This repeater's clock | Source's time | What happens |
 |---|---|---|
-| **Unset** (earlier than the firmware's build time) | From the build time up to about 10 years after it | Clock jumps to the source's time, however far that is |
+| **Unset** or **restored** | Earlier than the saved floor (or the build time, if none is saved) | Rejected: an old packet, replayed |
+| **Unset** or **restored** | From the floor up to about 10 years after it | Clock jumps to the source's time, however far that is |
+| **Restored** | Within 5 s of the restored clock | The restored time was right: confirmed, nothing to do |
 | Set | Ahead by less than 5 s | Ignored: that's just the time the packet spent in transit |
 | Set | Ahead by 5 s to 7 days | Clock steps forward to the source's time |
 | Set | Ahead by more than 7 days | Rejected (counted in `get clock.source`) |
 | Either | Behind | Ignored: the clock never goes backwards |
 
-- **Unset clock:** after a reboot the clock is years behind, so there's no step limit until it's set. This is what
-  lets a repeater recover by itself.
+- **Unset or restored clock:** after a reboot the clock is behind by an unknown amount (years, if unset), so there's
+  no step limit until it's set. This is what lets a repeater recover by itself, even after weeks off.
 - **7-day limit, once set:** protects against a source that was set far into the future by mistake. A clock can't be
   wound back except by `clkreboot`, so following such a source would be hard to undo.
 - **Forward only:** the mesh only needs each node's timestamps to keep increasing, and going backwards would make
   other nodes ignore this one. It also means old packets from the source, replayed by someone else, can't move the
   clock.
+- **Saved floor:** while the clock is unset or restored, forward-only alone wouldn't stop a replayed old advert
+  from the source (adverts are public and easy to record). The floor does: nothing older than the last time this
+  repeater knew is accepted.
+
+## Saved clock floor
+
+Independently of the clock source, the repeater saves its time to flash (`/clock_floor`, 4 bytes): with every advert
+it sends, at least hourly, and whenever the clock is set (`time`, `clock sync`, a clock-source step). The time is
+only saved once the clock is set (later than the firmware's build time).
+
+- **At boot**, a clock earlier than the saved time (a board without a clock chip) is set to one second past it. The
+  repeater's first advert is then newer than the last one other nodes saw from it, so they don't ignore it, even
+  with no clock source. Its clock is still behind by however long it was off, until the source, `clock sync` or
+  `time` sets it.
+- **Never earlier:** the clock source never accepts a time earlier than the saved one (see the table above).
+- **Flash wear** is negligible: about one small write an hour, on a wear-levelled file system.
+- **Boards with a clock chip** keep their time over a reboot, so the floor is saved but never needed.
+- **Way back:** if the clock was ever set far into the future by mistake, the floor would keep it there.
+  `clkreboot` (reset the clock to 2024 and reboot) deletes the floor too, so the clock can then be set again;
+  `erase` deletes it as well.
+
+`get clock.floor` shows it:
+
+```
+> 14:03 - 22/11/2026 UTC, clock restored from it at boot (not yet confirmed)
+```
+
+"Not yet confirmed" goes away when the clock source's time is heard (whether it steps the clock or matches it), or
+an admin sets the time.
 
 ## Commands
 

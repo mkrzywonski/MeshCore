@@ -381,6 +381,7 @@ mesh::Packet *MyMesh::createSelfAdvert() {
   uint8_t app_data[MAX_ADVERT_DATA_SIZE];
   uint8_t app_data_len = _cli.buildAdvertData(ADV_TYPE_REPEATER, app_data);
 
+  saveClockFloor();   // other nodes now know this timestamp: after a reboot we must start above it
   return createAdvert(self_id, app_data, app_data_len);
 }
 
@@ -918,6 +919,9 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   clock_src_heard = clock_src_synced = clock_src_syncs = clock_src_rejects = 0;
   clock_src_diff = clock_src_step = 0;
   clock_src_via = 0;
+  clock_floor = 0;
+  clock_provisional = false;
+  next_floor_check = 0;
 
 #if MAX_NEIGHBOURS
   memset(neighbours, 0, sizeof(neighbours));
@@ -998,6 +1002,7 @@ void MyMesh::begin(FILESYSTEM *fs) {
   _cli.loadPrefs(_fs);
   acl.load(_fs, self_id);
   loadClockSource();
+  restoreClockFloor();   // before any advert, so the first one is already newer than the last
 #ifdef REPEATER_BOT
   loadBotPrefs();
   loadBotCache();
@@ -1361,7 +1366,12 @@ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply
       strcpy(reply, "OK - Discover sent");
     }
   } else{
+    if (memcmp(command, "clkreboot", 9) == 0) {   // the way back from a bad (future) clock: forget the floor too
+      clock_floor = 0;
+      if (_fs->exists(CLOCK_FLOOR_FILE)) _fs->remove(CLOCK_FLOOR_FILE);
+    }
     _cli.handleCommand(sender_timestamp, command, reply);  // common CLI commands
+    if (strncmp(reply, "OK - clock set", 14) == 0) clockConfirmed();   // 'time' or 'clock sync' by an admin
   }
 }
 
@@ -1413,6 +1423,8 @@ void MyMesh::loop() {
     acl.save(_fs);
     dirty_contacts_expiry = 0;
   }
+
+  clockFloorLoop();
 
   // update uptime
   uint32_t now = millis();

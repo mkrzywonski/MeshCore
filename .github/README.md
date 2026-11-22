@@ -34,6 +34,10 @@ adverts, logins, admin messages, bot DMs) set the clock forward, within sane lim
 then gets the right time back on its own after a reboot, instead of restarting in 2024 and having its adverts
 ignored as stale. → [Trusted Clock Source](../docs/clock_source.md)
 
+The repeater also saves its last known good time to flash (with each advert, and hourly). After a reboot it
+restarts just past that time, even without a clock source, and never accepts a source time earlier than it, so
+a replayed old advert can't set it back. `get clock.floor` shows it; `clkreboot` clears it.
+
 ### Watchdogs
 
 A repeater that hangs on a roof stays dead until someone climbs up. `set watchdog <secs>` (default 300) runs the

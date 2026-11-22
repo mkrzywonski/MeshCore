@@ -123,7 +123,7 @@ get|set prv.key <128 hex> - identity private key. get: USB serial only. set: reb
 
 ```
 > help timekeeping
-timekeeping: clock, clock sync, time, clock.source, clkreboot
+timekeeping: clock, clock sync, time, clock.source, clock.floor, clkreboot
 ```
 
 ```
@@ -147,8 +147,13 @@ get|set clock.source <64 hex pubkey>|off - follow a trusted node's clock (see do
 ```
 
 ```
+> help clock.floor
+get clock.floor - saved last-known time: restored at boot, never gone below (see docs/clock_source.md)
+```
+
+```
 > help clkreboot
-clkreboot - reset the clock to 2024 and reboot (undoes a clock set in the future)
+clkreboot - reset the clock to 2024, delete the saved floor and reboot (undoes a clock set in the future)
 ```
 
 ## lora
