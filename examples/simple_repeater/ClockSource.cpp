@@ -11,8 +11,21 @@
 //  - If our clock is clearly unset (earlier than this firmware's build time, e.g. back at the 2024 default
 //    after a reboot), any time from the build time up to CLOCK_SRC_MAX_AHEAD after it is accepted.
 //
-// Old packets replayed by someone else can't move a set clock: their timestamps are behind ours. While our
-// clock is unset, a replayed advert from the source could still set it back (shared adverts are skipped).
+// Old packets replayed by someone else can't move a set clock: their timestamps are behind ours.
+//
+// Saved clock floor ("get clock.floor"): the last known good time is kept in flash (CLOCK_FLOOR_FILE), saved
+// with every advert we send, at least hourly, and whenever the clock is set. It's a floor the clock never goes
+// below, with or without a clock source:
+//
+//  - At boot, a clock earlier than the floor (a board without a clock chip, back at the 2024 default) is set
+//    to just past it. Our first advert is then newer than the last one other nodes saw from us, so they don't
+//    ignore it. The restored clock is still behind by however long we were off, so it's "provisional".
+//  - A source time earlier than the floor is never accepted: a replayed old advert can't set us back.
+//  - While the clock is unset or provisional, any source time from the floor up to CLOCK_SRC_MAX_AHEAD after it
+//    is accepted (the 7-day limit would otherwise lock out the source after a long time off). The first accepted
+//    step, a source time that matches ours, or an admin's 'time' / 'clock sync' confirms the clock.
+//  - 'clkreboot' (which resets the clock to 2024) also deletes the floor: it's the way back from a clock that
+//    was set far into the future by mistake. 'erase' deletes it too.
 
 #define CLOCK_SRC_FILE      "/clock_src"
 #define CLOCK_SRC_MIN_STEP  5                          // secs
@@ -49,6 +62,52 @@ void MyMesh::loadClockSource() {
   file.close();
 }
 
+void MyMesh::restoreClockFloor() {
+  clock_floor = 0;
+  clock_provisional = false;
+  if (!_fs->exists(CLOCK_FLOOR_FILE)) return;
+#if defined(RP2040_PLATFORM)
+  File file = _fs->open(CLOCK_FLOOR_FILE, "r");
+#else
+  File file = _fs->open(CLOCK_FLOOR_FILE);
+#endif
+  if (!file) return;
+  uint32_t t = 0;
+  bool ok = file.read((uint8_t *)&t, sizeof(t)) == sizeof(t);
+  file.close();
+  if (!ok || t < buildTime()) return;   // nothing useful saved
+  clock_floor = t;
+
+  if (getRTCClock()->getCurrentTime() <= clock_floor) {
+    getRTCClock()->setCurrentTime(clock_floor + 1);
+    clock_provisional = true;
+    MESH_DEBUG_PRINTLN("clock restored from saved floor: %lu", (unsigned long)clock_floor);
+  }
+}
+
+// Saves the current time as the floor, if the clock is set and has moved past the saved one.
+void MyMesh::saveClockFloor() {
+  uint32_t now = getRTCClock()->getCurrentTime();
+  if (now < buildTime() || now <= clock_floor) return;
+  File file = clockSrcOpenWrite(_fs, CLOCK_FLOOR_FILE);
+  if (!file) return;
+  if (file.write((const uint8_t *)&now, sizeof(now)) == sizeof(now)) clock_floor = now;
+  file.close();
+}
+
+// Keeps the floor no more than an hour stale, even with adverts turned off.
+void MyMesh::clockFloorLoop() {
+  if (next_floor_check && !millisHasNowPassed(next_floor_check)) return;
+  next_floor_check = futureMillis(60 * 1000);
+  if (getRTCClock()->getCurrentTime() >= clock_floor + 3600) saveClockFloor();
+}
+
+// The clock is now known to be right (set by an admin or the clock source).
+void MyMesh::clockConfirmed() {
+  clock_provisional = false;
+  saveClockFloor();
+}
+
 bool MyMesh::saveClockSource() {
   if (!has_clock_src) {
     if (_fs->exists(CLOCK_SRC_FILE)) _fs->remove(CLOCK_SRC_FILE);
@@ -70,8 +129,17 @@ void MyMesh::checkClockSource(const mesh::Identity& id, uint32_t timestamp, char
   clock_src_via = via;
 
   bool ok;
-  if (now < buildTime()) {   // our clock is unset
-    ok = timestamp >= buildTime() && timestamp - buildTime() <= CLOCK_SRC_MAX_AHEAD;
+  if (now < buildTime() || clock_provisional) {   // our clock is unset, or only restored from the floor
+    uint32_t floor = clock_floor > buildTime() ? clock_floor : buildTime();
+    if (timestamp < floor) {
+      ok = false;   // earlier than a time we already knew: an old packet, replayed
+    } else if (timestamp <= now + CLOCK_SRC_MIN_STEP) {
+      // not ahead of our restored clock: if it matches, the restored time was right (a short reboot)
+      if (clock_provisional && timestamp + CLOCK_SRC_MIN_STEP >= now) clockConfirmed();
+      return;
+    } else {
+      ok = timestamp - floor <= CLOCK_SRC_MAX_AHEAD;
+    }
   } else if (timestamp > now + CLOCK_SRC_MIN_STEP) {
     ok = timestamp - now <= CLOCK_SRC_MAX_STEP;
   } else {
@@ -84,6 +152,7 @@ void MyMesh::checkClockSource(const mesh::Identity& id, uint32_t timestamp, char
   }
 
   getRTCClock()->setCurrentTime(timestamp);
+  clockConfirmed();
   clock_src_heard = clock_src_synced = timestamp;
   clock_src_step = clock_src_diff;
   clock_src_diff = 0;
@@ -101,8 +170,19 @@ static const char* clockSrcVia(char via) {
   }
 }
 
-// "get clock.source" / "set clock.source <64 hex pubkey>|off"
+// "get clock.floor", "get clock.source" / "set clock.source <64 hex pubkey>|off"
 bool MyMesh::handleClockSourceCommand(const char* command, char* reply) {
+  if (strcmp(command, "get clock.floor") == 0) {
+    if (clock_floor == 0) {
+      strcpy(reply, "> none saved");
+    } else {
+      DateTime f(clock_floor);
+      sprintf(reply, "> %02d:%02d - %d/%d/%d UTC%s", f.hour(), f.minute(), f.day(), f.month(), f.year(),
+              clock_provisional ? ", clock restored from it at boot (not yet confirmed)" : "");
+    }
+    return true;
+  }
+
   if (strcmp(command, "get clock.source") == 0) {
     if (!has_clock_src) {
       strcpy(reply, "> off");
