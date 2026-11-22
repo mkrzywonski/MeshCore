@@ -4,8 +4,11 @@ This is a fork of [MeshCore](https://github.com/meshcore-dev/MeshCore) that adds
 **repeater** firmware. Everything else is upstream MeshCore, unchanged. For MeshCore itself, see the
 [upstream README](../README.md) and the [MeshCore docs](https://meshcore-dev.github.io/meshcore/).
 
-Based on upstream **v1.18.0**. All changes are in `examples/simple_repeater/` and `docs/`; the shared library in
-`src/` is untouched.
+Based on upstream **v1.18.0**. Almost all changes are in `examples/simple_repeater/` and `docs/`. The shared
+library has one small change, for the hardware watchdog: `src/MeshCore.h` gains watchdog hooks for boards, and
+`src/helpers/NRF52Board.{h,cpp}` implements them and records the reset reason on every nRF52 build (upstream only
+did that with power management on), so `get watchdog` can show `last reset: Watchdog`. That file is the most
+likely place for conflicts when merging a new upstream release.
 
 ## What's added
 
