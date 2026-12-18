@@ -88,6 +88,7 @@ static const HelpEntry entries[] = {
   { T_ADVERTS, 0, "advert", "advert", "send a flood advert now (reaches the whole mesh)" },
   { T_ADVERTS, 0, "advert.zerohop", "advert.zerohop", "send an advert to direct neighbors only" },
   { T_ADVERTS, 0, "advert.interval", "get|set advert.interval <60-240>", "minutes between zero-hop adverts, 0 = off" },
+  { T_ADVERTS, 0, "advert.loc", "get|set advert.loc none|share|prefs", "location in adverts: none, live GPS, or lat/lon settings" },
   { T_ADVERTS, 0, "flood.advert.interval", "get|set flood.advert.interval <3-168>", "hours between flood adverts, 0 = off" },
   { T_ADVERTS, 0, "discover.neighbors", "discover.neighbors", "ask nearby repeaters to answer (refreshes neighbors)" },
   { T_ADVERTS, 0, "neighbor.remove", "neighbor.remove <key prefix>", "forget neighbors whose key starts with the prefix (a space: all)" },
@@ -95,6 +96,7 @@ static const HelpEntry entries[] = {
   // access
   { T_ACCESS, 0, "password", "password <new>", "set the admin password (the reply shows it)" },
   { T_ACCESS, 0, "guest.password", "get|set guest.password <pw>", "guest logins (status, neighbors, owner info). Empty: anyone can log in as guest" },
+  { T_ACCESS, 0, "ro.password", "get|set ro.password [pw]", "read-only logins (full telemetry, not saved to the ACL). Empty: off. Must differ from the others" },
   { T_ACCESS, 0, "setperm", "setperm <pubkey> <0-3>", "client access: 0 guest (removes), 1 read-only, 2 read-write, 3 admin" },
   { T_ACCESS, H_USB, "acl", "get acl", "list clients and their permissions" },
   { T_ACCESS, 0, "allow.read.only", "get|set allow.read.only on|off", "room servers only; no effect on a repeater" },
